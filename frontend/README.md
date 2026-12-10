@@ -1,38 +1,27 @@
-# frontend
+# Фронтенд системы вывоза лабораторных отходов
 
-This template should help get you started developing with Vue 3 in Vite.
+Клиент на Vue 3 и Vite (JavaScript). На `/` открыт список заявок, на `/new` — форма создания, на `/login` — учебный экран входа.
 
-## Recommended IDE Setup
+## Запуск
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+Нужен Node.js 22.18 или новее в ветке 22 либо Node.js 24.12 или новее. Выполните команды из папки `frontend`.
 
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+```powershell
+npm ci
+Copy-Item .env.example .env
 npm run dev
 ```
 
-### Compile and Minify for Production
+Откройте `http://localhost:5173` или адрес, который напечатает Vite. В Linux и macOS вместо `Copy-Item` используйте `cp .env.example .env`.
 
-```sh
-npm run build
-```
+В `.env.example` задан учебный режим `VITE_USE_MOCK=true`. Учебный API отвечает с задержкой 500 мс и хранит созданные заявки в памяти вкладки до перезагрузки.
+
+Чтобы проверить список с запущенным API, задайте `VITE_USE_MOCK=false` и оставьте `VITE_API_BASE_URL` пустым. Vite направит запросы `/api` на `http://localhost:5000`. Перезапустите Vite после правки `.env`. Отправку формы в реальный API подключим в ЛР12.
+
+## Структура и проверки
+
+- `src/pages` — три экрана, `src/components` — шапка и таблица заявок.
+- `src/api` — клиент HTTP и его учебная реализация. Адрес API используется в `src/api/wasteRequests.js`.
+- `src/validation` — правила проверки полей формы.
+
+`npm test` запускает встроенный `node --test`. Тесты проверяют границы полей, создание и выдачу номера в mock, а также ответы для невалидного ввода, пустого списка и учебного сбоя. `npm run build` собирает клиент.

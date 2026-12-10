@@ -1,6 +1,6 @@
 import { mockGetWasteRequests, mockCreateWasteRequest } from './mockWasteRequests.js'
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000').replace(/\/$/, '')
+const baseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 
 export class ApiError extends Error {

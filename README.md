@@ -40,6 +40,7 @@
 - [Коллекция запросов Postman (ЛР8)](docs/api-collection/waste-requests.postman_collection.json)
 - [PostgreSQL и SQL (ЛР9)](docs/reports/lab-09.md)
 - [EF Core: сервер пишет в базу (ЛР10)](docs/reports/lab-10.md)
+- [Матрица ролей к ЛР11](docs/role-matrix.md)
 
 ## Запуск клиента
 
@@ -53,8 +54,8 @@
 Открыть адрес Vite, обычно http://localhost:5173.
 
 Маршруты клиента: `/` — список, `/new` — создание, `/login` — учебный экран входа.
-Клиент работает с mock API: задержка 500 мс, данные живут в памяти вкладки и сбрасываются после F5.
-`VITE_API_BASE_URL=http://localhost:5000` — адрес будущего API; `VITE_USE_MOCK=true` оставляет учебный mock. Настоящая интеграция будет в ЛР12.
+По умолчанию клиент работает с mock API: задержка 500 мс, данные живут в памяти вкладки и сбрасываются после F5.
+Для проверки списка с PostgreSQL задайте `VITE_USE_MOCK=false` и оставьте `VITE_API_BASE_URL` пустым. Vite направит запросы `/api` на сервер на порту 5000.
 
 Проверки клиента: `npm test` и `npm run build` из `frontend`.
 
@@ -98,7 +99,7 @@ curl http://localhost:5000/info
 
 Учебный сбой для проверки лога (только Development): `FailureSimulation__CreateWasteRequest=true dotnet run` — тогда валидный POST вернёт 500, а в консоли появится одна строка `CreateWasteRequest failed; …`. По умолчанию флаг выключен.
 
-С ЛР10 заявки хранятся в PostgreSQL и не пропадают после перезапуска сервера. Если `laboratoryId`, `wasteTypeId`, `assigneeUserId` или `X-User-Id` ссылаются на несуществующую запись — 400. Vue пока работает со своим mock и не подключается к backend (ЛР12).
+С ЛР10 заявки хранятся в PostgreSQL и не пропадают после перезапуска сервера. Если `laboratoryId`, `wasteTypeId`, `assigneeUserId` или `X-User-Id` ссылаются на несуществующую запись — 400. Форму Vue подключим к серверу в ЛР12.
 
 Если в облачной среде команда `dotnet` не найдена, перед запуском выполните:
 
