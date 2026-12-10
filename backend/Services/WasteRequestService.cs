@@ -21,17 +21,26 @@ public sealed class WasteRequestService : IWasteRequestService
             && configuration.GetValue<bool>("FailureSimulation:CreateWasteRequest");
     }
 
-    public async Task<IReadOnlyList<WasteRequest>> GetAllAsync()
+    public async Task<IReadOnlyList<WasteRequestResponse>> GetAllAsync()
     {
-        return await _db.WasteRequests
-            .AsNoTracking()
-            .OrderByDescending(r => r.Id)
-            .ToListAsync();
+        var requests = _db.WasteRequests.AsNoTracking()
+            .OrderByDescending(r => r.CreatedAt)
+            .ThenByDescending(r => r.Id);
+        return await ProjectResponses(requests).ToListAsync();
     }
 
-    public async Task<WasteRequest?> GetByIdAsync(int id)
+    public Task<WasteRequestResponse?> GetByIdAsync(int id)
     {
-        return await _db.WasteRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+        var requests = _db.WasteRequests.AsNoTracking().Where(r => r.Id == id);
+        return ProjectResponses(requests).FirstOrDefaultAsync();
+    }
+
+    private static IQueryable<WasteRequestResponse> ProjectResponses(IQueryable<WasteRequest> requests)
+    {
+        return requests.Select(r => new WasteRequestResponse(
+            r.Id, r.Number, r.Title, r.Description, r.Status,
+            r.LaboratoryId, r.WasteTypeId, r.CreatedByUserId, r.AssigneeUserId,
+            r.CreatedAt, r.UpdatedAt));
     }
 
     public async Task<WasteRequestOperationResult> CreateAsync(CreateWasteRequestRequest request, int createdByUserId)
@@ -41,51 +50,52 @@ public sealed class WasteRequestService : IWasteRequestService
             throw new InvalidOperationException("Учебный сбой ЛР8");
         }
 
-        if (!await _db.Laboratories.AnyAsync(l => l.Id == request.LaboratoryId))
-        {
-            return WasteRequestOperationResult.Invalid("laboratoryId", $"Лаборатории с id={request.LaboratoryId} нет");
-        }
-
-        if (!await _db.WasteTypes.AnyAsync(t => t.Id == request.WasteTypeId))
-        {
-            return WasteRequestOperationResult.Invalid("wasteTypeId", $"Типа отхода с id={request.WasteTypeId} нет");
-        }
-
-        if (!await _db.Users.AnyAsync(u => u.Id == createdByUserId))
-        {
-            return WasteRequestOperationResult.Invalid("X-User-Id", $"Пользователя с id={createdByUserId} нет");
-        }
-
         var now = DateTimeOffset.UtcNow;
-        var item = new WasteRequest
-        {
-            Number = await NextNumberAsync(now.Year),
-            Title = request.Title!,
-            Description = request.Description!,
-            Status = WasteRequestStatus.New,
-            LaboratoryId = request.LaboratoryId!.Value,
-            WasteTypeId = request.WasteTypeId!.Value,
-            CreatedByUserId = createdByUserId,
-            AssigneeUserId = null,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        _db.WasteRequests.Add(item);
+        var prefix = $"WR-{now.Year}-";
+        var numberPattern = prefix + "%";
+        // PostgreSQL вычисляет порядковый номер года и вставляет заявку за один запрос.
         try
         {
-            await _db.SaveChangesAsync();
+            var inserted = await _db.WasteRequests.FromSql($"""
+                INSERT INTO waste_requests
+                    (number, title, description, status, laboratory_id, waste_type_id,
+                     created_by_user_id, created_at, updated_at)
+                SELECT {prefix} || lpad(next_number, greatest(4, length(next_number)), '0'),
+                       {request.Title!}, {request.Description!}, 'New',
+                       {request.LaboratoryId!.Value}, {request.WasteTypeId!.Value},
+                       {createdByUserId}, {now}, {now}
+                FROM (
+                    SELECT (coalesce(max(substring(number FROM {prefix.Length + 1})::bigint), 0) + 1)::text AS next_number
+                    FROM waste_requests
+                    WHERE number LIKE {numberPattern}
+                ) AS year_numbers
+                RETURNING *
+                """)
+                .AsNoTracking()
+                .ToListAsync();
+            return WasteRequestOperationResult.Success(inserted.Single());
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            switch (ex.ConstraintName)
+            {
+                case "waste_requests_laboratory_id_fkey":
+                    return WasteRequestOperationResult.Invalid("laboratoryId", $"Лаборатории с id={request.LaboratoryId} нет");
+                case "waste_requests_waste_type_id_fkey":
+                    return WasteRequestOperationResult.Invalid("wasteTypeId", $"Типа отхода с id={request.WasteTypeId} нет");
+                case "waste_requests_created_by_user_id_fkey":
+                    return WasteRequestOperationResult.Invalid("X-User-Id", $"Пользователя с id={createdByUserId} нет");
+                default:
+                    throw;
+            }
+        }
+        catch (PostgresException ex) when (ex is
         {
             SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "waste_requests_number_key"
         })
         {
-            // два запроса одновременно получили один и тот же номер
-            return WasteRequestOperationResult.Conflict($"Номер {item.Number} уже занят, повторите запрос");
+            return WasteRequestOperationResult.Conflict("Номер заявки уже занят, повторите запрос");
         }
-
-        return WasteRequestOperationResult.Success(item);
     }
 
     public async Task<WasteRequestOperationResult> AssignExecutorAsync(int id, int assigneeUserId)
@@ -131,20 +141,6 @@ public sealed class WasteRequestService : IWasteRequestService
         item.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync();
         return WasteRequestOperationResult.Success(item);
-    }
-
-    // номер вида WR-2026-0001, счёт идёт заново каждый год
-    private async Task<string> NextNumberAsync(int year)
-    {
-        var prefix = $"WR-{year}-";
-        var last = await _db.WasteRequests
-            .Where(r => r.Number.StartsWith(prefix))
-            .OrderByDescending(r => r.Number)
-            .Select(r => r.Number)
-            .FirstOrDefaultAsync();
-
-        var next = last is null ? 1 : int.Parse(last[prefix.Length..]) + 1;
-        return $"{prefix}{next:D4}";
     }
 
     // переходы как в docs/data-model.md; роль заведующего для отмены проверим в ЛР11

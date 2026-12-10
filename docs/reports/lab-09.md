@@ -6,7 +6,7 @@
 
 ## Что сделано
 
-Установлен PostgreSQL 17, создана отдельная учебная база `waste_removal` (не служебная `postgres`). В папке `db` три скрипта:
+Для SQL-скриптов используется отдельная учебная база `waste_removal_sql` на PostgreSQL 17. В папке `db` три скрипта:
 
 ```text
 db/
@@ -15,7 +15,7 @@ db/
 └── queries.sql  — фильтр, сортировка, JOIN, GROUP BY, проверка ограничений
 ```
 
-C# к базе пока не подключался, это ЛР10. Сервер ЛР8 по-прежнему хранит заявки в памяти.
+Подключение сервера описано в [ЛР10](lab-10.md). У API своя база, которую создают миграции EF.
 
 ## Схема
 
@@ -28,10 +28,10 @@ C# к базе пока не подключался, это ЛР10. Сервер
 | `users` | заведующий, инженеры, эколог | PK `id`, `login` UNIQUE, CHECK на `role` |
 | `waste_requests` | заявки на вывоз | PK `id`, `number` UNIQUE, FK на три таблицы, CHECK на статус и длину полей |
 
-Статус ограничен четырьмя значениями, как в API ЛР8:
+После [замечания о типах](https://github.com/A9Line/lab-web-2026/issues/1) для `number`, `title`, `description` и `status` заданы `varchar(32)`, `varchar(80)`, `varchar(500)` и `varchar(16)`. Статус по-прежнему ограничен четырьмя значениями:
 
 ```sql
-status text NOT NULL DEFAULT 'New'
+status varchar(16) NOT NULL DEFAULT 'New'
        CHECK (status IN ('New', 'InProgress', 'Closed', 'Cancelled'))
 ```
 
@@ -41,10 +41,15 @@ status text NOT NULL DEFAULT 'New'
 
 ### Индексы
 
+Имена и состав индексов выровнены с миграцией EF по [замечанию об индексах](https://github.com/A9Line/lab-web-2026/issues/4).
+
 | Индекс | Зачем |
 |--------|-------|
 | `waste_requests_status_idx` | фильтр списка по статусу и подсчёт по статусам |
+| `waste_requests_status_created_at_idx` | фильтр по статусу и сортировка `created_at DESC` в запросе №1 |
 | `waste_requests_laboratory_id_idx` | JOIN с лабораториями и заявки одной лаборатории |
+| `waste_requests_waste_type_id_idx` | поиск заявок по типу отходов |
+| `waste_requests_created_by_user_id_idx` | поиск заявок по автору |
 | `waste_requests_assignee_user_id_idx` | список «мои заявки» для инженера |
 
 ### Повторный запуск
@@ -58,10 +63,10 @@ status text NOT NULL DEFAULT 'New'
 ## Запуск
 
 ```powershell
-createdb -U postgres waste_removal
-psql -U postgres -d waste_removal -f db/schema.sql
-psql -U postgres -d waste_removal -f db/seed.sql
-psql -U postgres -d waste_removal -f db/queries.sql
+createdb -U postgres waste_removal_sql
+psql -U postgres -d waste_removal_sql -f db/schema.sql
+psql -U postgres -d waste_removal_sql -f db/seed.sql
+psql -U postgres -d waste_removal_sql -f db/queries.sql
 ```
 
 В Windows перед этим нужно `$env:PGCLIENTENCODING="UTF8"`, иначе psql читает файлы в кодировке консоли и русские строки ломаются. Пароль базы в репозиторий не кладём.
@@ -109,6 +114,8 @@ psql:db/queries.sql:45: ОШИБКА:  INSERT или UPDATE в таблице "w
 ```
 
 ## Проверка
+
+После доработки на PostgreSQL 17 снова выполнили три скрипта. После загрузки осталось 8 заявок, ошибочные вставки с `Done` и отсутствующей лабораторией отклонены. Схема SQL и схема после миграций совпали по столбцам, ограничениям и индексам.
 
 - [x] `schema.sql` выполнен два раза подряд без ошибок.
 - [x] `seed.sql` вставил 3 + 4 + 4 + 8 строк.

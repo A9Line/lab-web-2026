@@ -159,7 +159,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Description")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("description");
 
                     b.Property<int>("LaboratoryId")
@@ -168,17 +169,22 @@ namespace backend.Migrations
 
                     b.Property<string>("Number")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("number");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("New")
                         .HasColumnName("status");
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
                         .HasColumnName("title");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
@@ -197,7 +203,8 @@ namespace backend.Migrations
                     b.HasIndex("AssigneeUserId")
                         .HasDatabaseName("waste_requests_assignee_user_id_idx");
 
-                    b.HasIndex("CreatedByUserId");
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("waste_requests_created_by_user_id_idx");
 
                     b.HasIndex("LaboratoryId")
                         .HasDatabaseName("waste_requests_laboratory_id_idx");
@@ -209,7 +216,12 @@ namespace backend.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("waste_requests_status_idx");
 
-                    b.HasIndex("WasteTypeId");
+                    b.HasIndex("WasteTypeId")
+                        .HasDatabaseName("waste_requests_waste_type_id_idx");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("waste_requests_status_created_at_idx");
 
                     b.ToTable("waste_requests", null, t =>
                         {

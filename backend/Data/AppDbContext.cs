@@ -80,10 +80,11 @@ public class AppDbContext : DbContext
             });
             e.HasKey(x => x.Id).HasName("waste_requests_pkey");
             e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Number).HasColumnName("number").IsRequired();
-            e.Property(x => x.Title).HasColumnName("title").IsRequired();
-            e.Property(x => x.Description).HasColumnName("description").IsRequired();
-            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>();
+            e.Property(x => x.Number).HasColumnName("number").HasMaxLength(32).IsRequired();
+            e.Property(x => x.Title).HasColumnName("title").HasMaxLength(80).IsRequired();
+            e.Property(x => x.Description).HasColumnName("description").HasMaxLength(500).IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>()
+                .HasMaxLength(16).HasDefaultValue(WasteRequestStatus.New);
             e.Property(x => x.LaboratoryId).HasColumnName("laboratory_id");
             e.Property(x => x.WasteTypeId).HasColumnName("waste_type_id");
             e.Property(x => x.CreatedByUserId).HasColumnName("created_by_user_id");
@@ -93,7 +94,11 @@ public class AppDbContext : DbContext
 
             e.HasIndex(x => x.Number).IsUnique().HasDatabaseName("waste_requests_number_key");
             e.HasIndex(x => x.Status).HasDatabaseName("waste_requests_status_idx");
+            e.HasIndex(x => new { x.Status, x.CreatedAt }).IsDescending(false, true)
+                .HasDatabaseName("waste_requests_status_created_at_idx");
             e.HasIndex(x => x.LaboratoryId).HasDatabaseName("waste_requests_laboratory_id_idx");
+            e.HasIndex(x => x.WasteTypeId).HasDatabaseName("waste_requests_waste_type_id_idx");
+            e.HasIndex(x => x.CreatedByUserId).HasDatabaseName("waste_requests_created_by_user_id_idx");
             e.HasIndex(x => x.AssigneeUserId).HasDatabaseName("waste_requests_assignee_user_id_idx");
 
             e.HasOne<Laboratory>().WithMany().HasForeignKey(x => x.LaboratoryId)

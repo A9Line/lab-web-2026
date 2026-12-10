@@ -5,9 +5,9 @@ namespace backend.Services;
 
 public interface IWasteRequestService
 {
-    Task<IReadOnlyList<WasteRequest>> GetAllAsync();
+    Task<IReadOnlyList<WasteRequestResponse>> GetAllAsync();
 
-    Task<WasteRequest?> GetByIdAsync(int id);
+    Task<WasteRequestResponse?> GetByIdAsync(int id);
 
     Task<WasteRequestOperationResult> CreateAsync(CreateWasteRequestRequest request, int createdByUserId);
 

@@ -14,6 +14,8 @@ backend/
 ├── Migrations/
 │   ├── 20261123165212_InitialCreate.cs
 │   ├── 20261123165212_InitialCreate.Designer.cs
+│   ├── 20261210031109_AlignWasteRequestSchema.cs
+│   ├── 20261210031109_AlignWasteRequestSchema.Designer.cs
 │   └── AppDbContextModelSnapshot.cs
 ├── Models/
 │   ├── WasteRequest.cs
@@ -32,13 +34,12 @@ backend/
 Пароля в репозитории нет. Строка подключения лежит в user-secrets:
 
 ```powershell
-dotnet user-secrets init
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=waste_removal;Username=postgres;Password=..."
 ```
 
 Файл `secrets.json` хранится в профиле Windows (`%APPDATA%\Microsoft\UserSecrets\...`), а не в папке проекта. В `appsettings.json` ключ `ConnectionStrings:Default` пустой. Если строку не задать, сервер сразу пишет, где её задать, и не запускается.
 
-Проверка `git grep -i password` находит только столбец `password_hash` и поле пароля на экране входа, самого пароля нет.
+По замечанию преподавателя добавлен файл `appsettings.Development.json.example` с плейсхолдером вместо рабочего пароля. [Файл примера](../../backend/appsettings.Development.json.example) · [Замечание](https://github.com/A9Line/lab-web-2026/issues/2)
 
 ## Модель и таблицы
 
@@ -48,20 +49,29 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Da
 |----|------------|
 | `WasteRequest` | `waste_requests` |
 | `Id` | `id` |
+| `Number` | `number varchar(32)` |
+| `Title` | `title varchar(80)` |
+| `Description` | `description varchar(500)` |
 | `LaboratoryId` | `laboratory_id` |
 | `WasteTypeId` | `waste_type_id` |
 | `CreatedByUserId` | `created_by_user_id` |
 | `AssigneeUserId` | `assignee_user_id` (NULL) |
 | `CreatedAt` / `UpdatedAt` | `created_at` / `updated_at` |
-| `Status` (enum) | `status` text, хранится строкой `New` / `InProgress` / ... |
+| `Status` (enum) | `status varchar(16)`, хранится строкой `New` / `InProgress` / ... |
 
 Ограничения и индексы перенесены с теми же именами: CHECK на статус, длину `title` и `description`, класс опасности и роль; UNIQUE на `number`; FK `waste_requests_laboratory_id_fkey` и другие; индексы по `status`, `laboratory_id`, `assignee_user_id`.
 
-Отличия от `schema.sql`: EF сам добавил индексы на два других внешних ключа (`IX_waste_requests_created_by_user_id`, `IX_waste_requests_waste_type_id`) и у `status` нет `DEFAULT 'New'` — статус всегда задаёт сервис.
+После доработки типы, ограничения и индексы совпадают с `db/schema.sql`. У статуса есть `DEFAULT 'New'`. Запросы с фильтром по статусу и сортировкой по дате поддерживает индекс `waste_requests_status_created_at_idx` на `(status, created_at DESC)`. [Замечание о типах](https://github.com/A9Line/lab-web-2026/issues/1) · [Замечание об индексах](https://github.com/A9Line/lab-web-2026/issues/4)
 
 Справочники (3 лаборатории, 4 типа отходов) и 4 учебных пользователя добавляются миграцией через `HasData`, данные те же, что в `seed.sql`. Без них POST некуда было бы привязать.
 
 ## Миграция
+
+В базе API миграции применяются командой `dotnet ef database update` из папки `backend`. `InitialCreate` создаёт таблицы и справочники. Новая миграция `AlignWasteRequestSchema` меняет типы и индексы в существующих таблицах. В `__EFMigrationsHistory` записаны обе миграции.
+
+На PostgreSQL 17 проверили развёртывание с нуля, обновление базы с уже созданной заявкой, откат и повторное применение. Заявка сохранилась во всех проверках. Номер длиннее 32 символов останавливает обновление до изменения таблицы.
+
+### Первая сдача
 
 ```powershell
 dotnet ef migrations add InitialCreate
@@ -94,11 +104,12 @@ dotnet ef database update
 
 ## Что изменилось в API
 
-- Номер `WR-2026-0001` считается от последнего номера за год в базе. Если два запроса одновременно получат один номер, база не даст вставить второй (UNIQUE), и сервер вернёт 409, а не 500.
-- Если `laboratoryId`, `wasteTypeId`, `assigneeUserId` или `X-User-Id` указывают на запись, которой нет в базе, ответ 400 с ошибкой по этому полю. Без этой проверки внешний ключ привёл бы к 500.
+- PostgreSQL вычисляет следующий номер за год и создаёт заявку одной командой `INSERT … RETURNING`. При совпадении номера с параллельным запросом срабатывает UNIQUE, API возвращает `409`.
+- Неверные `laboratoryId`, `wasteTypeId` и `X-User-Id` дают `400` по конкретному полю. Сервис определяет поле по имени нарушенного внешнего ключа. Для `assigneeUserId` действует прежняя проверка при назначении.
+- Запросы списка и карточки выбирают поля для `WasteRequestResponse` через LINQ. Список сортируется по дате создания и затем по ID. [Замечание о запросах](https://github.com/A9Line/lab-web-2026/issues/3)
 - В коллекции Postman и `backend.http` пользователи заменены на существующих: 1 — заведующий, 2 и 3 — инженеры, тип отхода 1.
 
-## Рестарт-тест
+## Рестарт-тест при первой сдаче
 
 1. PostgreSQL запущен, API запущен на `http://localhost:5000`.
 2. POST создал заявку:
@@ -128,13 +139,15 @@ dotnet ef database update
 В Development EF пишет в консоль выполненный SQL. Поиск заявки по id в сервисе:
 
 ```csharp
-_db.WasteRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+var requests = _db.WasteRequests.AsNoTracking().Where(r => r.Id == id);
+return ProjectResponses(requests).FirstOrDefaultAsync();
 ```
 
 EF выполнил:
 
 ```sql
-SELECT w.id, w.assignee_user_id, w.created_at, w.created_by_user_id, w.description, w.laboratory_id, w.number, w.status, w.title, w.updated_at, w.waste_type_id
+SELECT w.id, w.number, w.title, w.description, w.status, w.laboratory_id, w.waste_type_id,
+       w.created_by_user_id, w.assignee_user_id, w.created_at, w.updated_at
 FROM waste_requests AS w
 WHERE w.id = @__id_0
 LIMIT 1
@@ -143,6 +156,10 @@ LIMIT 1
 То есть `.Where`/`FirstOrDefault` с условием превращается в `WHERE`, а «первая или null» — в `LIMIT 1`. Если не найдено, сервис возвращает `null`, контроллер отвечает 404.
 
 ## Проверка
+
+После доработки снова прошли сборку и проверили API на временной базе PostgreSQL 17. В журнале EF на успешный POST зафиксирована одна команда `INSERT`. Три проверки внешних ключей вернули `400`, назначение и смена статуса прошли, а заявка `WR-2026-0001` осталась доступна после перезапуска API.
+
+При первой сдаче:
 
 - [x] `dotnet build`: 0 ошибок, 0 предупреждений.
 - [x] Миграция создана и применена, таблицы видны в `psql`.

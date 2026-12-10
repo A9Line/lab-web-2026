@@ -116,10 +116,10 @@ export NUGET_PACKAGES=/workspace/.nuget/packages
 Нужен PostgreSQL 17 (подойдёт и 16). Скрипты лежат в `db`, запускать из корня репозитория по порядку:
 
 ```powershell
-createdb -U postgres waste_removal
-psql -U postgres -d waste_removal -f db/schema.sql
-psql -U postgres -d waste_removal -f db/seed.sql
-psql -U postgres -d waste_removal -f db/queries.sql
+createdb -U postgres waste_removal_sql
+psql -U postgres -d waste_removal_sql -f db/schema.sql
+psql -U postgres -d waste_removal_sql -f db/seed.sql
+psql -U postgres -d waste_removal_sql -f db/queries.sql
 ```
 
 В Windows сначала выполнить `$env:PGCLIENTENCODING="UTF8"`, иначе русские строки из файлов прочитаются в кодировке консоли.
@@ -142,7 +142,7 @@ cd backend
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=waste_removal;Username=postgres;Password=ВАШ_ПАРОЛЬ"
 ```
 
-Вместо user-secrets можно задать переменную окружения `ConnectionStrings__Default`. В `appsettings.json` ключ оставлен пустым. Без строки подключения сервер не запустится и напишет, где её задать.
+Формат строки подключения показан в `backend/appsettings.Development.json.example`. Рабочий пароль хранится в user-secrets. Вместо user-secrets можно задать переменную окружения `ConnectionStrings__Default`. В `appsettings.json` ключ оставлен пустым. Без строки подключения сервер напишет, где её задать.
 
 3. Применить миграции. Инструмент `dotnet-ef` 8.0.34 закреплён в `dotnet-tools.json` в корне репозитория:
 

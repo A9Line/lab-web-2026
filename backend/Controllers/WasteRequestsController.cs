@@ -22,7 +22,7 @@ public class WasteRequestsController : ControllerBase
     public async Task<ActionResult<IEnumerable<WasteRequestResponse>>> GetWasteRequests()
     {
         var items = await _service.GetAllAsync();
-        return Ok(items.Select(WasteRequestResponse.From));
+        return Ok(items);
     }
 
     [HttpGet("{id:int}")]
@@ -34,7 +34,7 @@ public class WasteRequestsController : ControllerBase
             return NotFoundProblem(id);
         }
 
-        return Ok(WasteRequestResponse.From(item));
+        return Ok(item);
     }
 
     [HttpPost]
