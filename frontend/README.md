@@ -9,18 +9,18 @@
 ```powershell
 npm ci
 Copy-Item .env.example .env
-npm run dev
+npm run dev -- --port 5173 --strictPort
 ```
 
-Откройте `http://localhost:5173` или адрес, который напечатает Vite. В Linux и macOS вместо `Copy-Item` используйте `cp .env.example .env`.
+Откройте `http://localhost:5173`. В Linux и macOS вместо `Copy-Item` используйте `cp .env.example .env`.
 
 Запустите API, задайте учебный пароль и войдите на `/login`. В `.env.example` уже выставлен реальный режим. [Настройка входа](../README.md#вход-и-права-лр11)
 
-Оставьте `VITE_API_BASE_URL` пустым, чтобы запросы шли через прокси Vite на порт 5000 и браузер мог передать cookie. Для старых упражнений можно включить `VITE_USE_MOCK=true`. В этом режиме заявки живут в памяти вкладки. После правки `.env` перезапустите Vite.
+С `VITE_API_BASE_URL=http://localhost:5000` клиент делает запросы с cookie напрямую к API. Для старых упражнений можно включить `VITE_USE_MOCK=true`. В этом режиме заявки живут в памяти вкладки, а карточки доступны при работе с API. После правки `.env` перезапустите Vite.
 
 ## Структура и проверки
 
-- В `src/pages` лежат экраны, в `src/components` находятся шапка и таблица заявок.
+- В `src/pages` лежат список, карточка, форма и вход. В `src/components` находятся шапка и таблица заявок.
 - В `src/api` лежат запросы для входа и работы с заявками. Адрес API задаётся в `src/api/http.js`.
 - `src/validation` проверяет поля формы.
 

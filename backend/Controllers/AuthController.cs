@@ -63,6 +63,7 @@ public sealed class AuthController(AppDbContext db, IPasswordHasher<User> hasher
     [HttpGet("me")]
     public IActionResult Me() => Ok(new
     {
+        id = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!),
         login = User.Identity!.Name,
         role = User.FindFirstValue(ClaimTypes.Role)
     });

@@ -1,7 +1,7 @@
 import { mockGetWasteRequests, mockCreateWasteRequest } from './mockWasteRequests.js'
-import { apiError, getJson, postJson } from './http.js'
+import { apiError, getJson, patchJson, postJson } from './http.js'
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
+export const useMock = import.meta.env.VITE_USE_MOCK === 'true'
 const path = '/api/waste-requests'
 
 async function readMock(result) {
@@ -11,9 +11,25 @@ async function readMock(result) {
 }
 
 export function getWasteRequests() {
-  return USE_MOCK ? readMock(mockGetWasteRequests()) : getJson(path)
+  return useMock ? readMock(mockGetWasteRequests()) : getJson(path)
 }
 
 export function createWasteRequest(body) {
-  return USE_MOCK ? readMock(mockCreateWasteRequest(body)) : postJson(path, body)
+  return useMock ? readMock(mockCreateWasteRequest(body)) : postJson(path, body)
+}
+
+export function getWasteRequest(id) {
+  return getJson(`${path}/${id}`)
+}
+
+export function getAssignees() {
+  return getJson(`${path}/assignees`)
+}
+
+export function assignWasteRequest(id, assigneeUserId) {
+  return patchJson(`${path}/${id}/assignee`, { assigneeUserId })
+}
+
+export function changeWasteRequestStatus(id, status) {
+  return patchJson(`${path}/${id}/status`, { status })
 }

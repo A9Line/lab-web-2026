@@ -44,6 +44,15 @@ public sealed class WasteRequestService : IWasteRequestService
             r.CreatedAt, r.UpdatedAt));
     }
 
+    public async Task<IReadOnlyList<AssigneeResponse>> GetAssigneesAsync()
+    {
+        return await _db.Users.AsNoTracking()
+            .Where(user => user.Role == UserRoles.Engineer)
+            .OrderBy(user => user.FullName)
+            .Select(user => new AssigneeResponse(user.Id, user.FullName))
+            .ToListAsync();
+    }
+
     public async Task<WasteRequestOperationResult> CreateAsync(CreateWasteRequestRequest request, int createdByUserId)
     {
         if (_simulateCreateFailure)

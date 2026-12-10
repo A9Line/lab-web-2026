@@ -14,6 +14,7 @@ API берёт пользователя и его роль из cookie сесс�
 | `GET /api/auth/me`, `POST /api/auth/logout` | Да | Да | Да | 401 | Сведения о текущей сессии и выход |
 | `GET /api/waste-requests` | Да | Да | Да | 401 | Список заявок |
 | `GET /api/waste-requests/{id}` | Да | Да | Да | 401 | Карточка заявки |
+| `GET /api/waste-requests/assignees` | Да | 403 | Да | 401 | Список инженеров для назначения |
 | `POST /api/waste-requests` | Да, 201 | 403 | 403 | 401 | Заявка получает статус `New` |
 | `PATCH /api/waste-requests/{id}/assignee` | Да | 403 | Да | 401 | Назначить инженера можно, пока заявка в `New` |
 | `PATCH /api/waste-requests/{id}/status` → `InProgress` или `Closed` | 403 | Да, для своей заявки | 403 | 401 | ID инженера совпадает с `assigneeUserId`. Переходы `New → InProgress` и `InProgress → Closed` |

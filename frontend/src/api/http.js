@@ -13,6 +13,8 @@ export function apiError(status, data = {}) {
   if (status === 400) return new ApiError('Запрос отклонён. Обновите страницу и попробуйте снова.', 400)
   if (status === 401) return new ApiError(data?.title || 'Сначала войдите.', 401)
   if (status === 403) return new ApiError('У этой учётной записи нет прав на действие.', 403)
+  if (status === 404) return new ApiError(data?.detail || 'Заявка не найдена.', 404)
+  if (status === 409) return new ApiError(data?.detail || 'Заявка уже изменилась.', 409)
   if (status === 429) return new ApiError('Слишком много попыток. Подождите минуту.', 429)
   if (status >= 500) return new ApiError('Сервер не смог обработать запрос. Попробуйте позже.', status)
   return new ApiError(`Запрос отклонён (HTTP ${status}).`, status)
@@ -21,7 +23,7 @@ export function apiError(status, data = {}) {
 async function fetchApi(path, options) {
   let response
   try {
-    response = await fetch(`${baseUrl}${path}`, options)
+    response = await fetch(`${baseUrl}${path}`, { credentials: 'include', ...options })
   } catch {
     throw new ApiError('Нет связи с сервером. Проверьте адрес и запуск API.')
   }
@@ -37,9 +39,17 @@ export function getJson(path) {
   return fetchApi(path)
 }
 
-export async function postJson(path, body) {
+async function writeJson(method, path, body) {
   const { token } = await getJson('/api/auth/csrf')
   const headers = { 'X-CSRF-Token': token }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  return fetchApi(path, { method: 'POST', headers, body: JSON.stringify(body) })
+  return fetchApi(path, { method, headers, body: JSON.stringify(body) })
+}
+
+export function postJson(path, body) {
+  return writeJson('POST', path, body)
+}
+
+export function patchJson(path, body) {
+  return writeJson('PATCH', path, body)
 }

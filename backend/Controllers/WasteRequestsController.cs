@@ -39,6 +39,13 @@ public class WasteRequestsController : ControllerBase
         return Ok(item);
     }
 
+    [HttpGet("assignees")]
+    [Authorize(Roles = UserRoles.LabHead + "," + UserRoles.EcoResponsible)]
+    public async Task<ActionResult<IEnumerable<AssigneeResponse>>> GetAssignees()
+    {
+        return Ok(await _service.GetAssigneesAsync());
+    }
+
     [HttpPost]
     [Authorize(Roles = UserRoles.LabHead)]
     public async Task<ActionResult<WasteRequestResponse>> CreateWasteRequest(CreateWasteRequestRequest request)

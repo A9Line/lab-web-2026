@@ -9,6 +9,8 @@ public interface IWasteRequestService
 
     Task<WasteRequestResponse?> GetByIdAsync(int id);
 
+    Task<IReadOnlyList<AssigneeResponse>> GetAssigneesAsync();
+
     Task<WasteRequestOperationResult> CreateAsync(CreateWasteRequestRequest request, int createdByUserId);
 
     Task<WasteRequestOperationResult> AssignExecutorAsync(int id, int assigneeUserId);

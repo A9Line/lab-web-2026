@@ -15,6 +15,10 @@ obj/
 .env.*
 !.env.example
 
+# PostgreSQL dumps
+*.dump
+*.backup
+
 # OS
 .DS_Store
 Thumbs.db

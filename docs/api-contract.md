@@ -10,7 +10,7 @@ API использует JSON и определяет пользователя �
 |---|---|
 | GET `/api/auth/csrf` | `200`, выдаёт `token` для запросов с изменениями |
 | POST `/api/auth/login` | `200` и cookie, если верны `login` и `password` |
-| GET `/api/auth/me` | `200`, логин и роль пользователя |
+| GET `/api/auth/me` | `200`, ID, логин и роль пользователя |
 | POST `/api/auth/logout` | `204`, завершает сессию в браузере |
 
 Vue и Swagger сами получают токен для POST и PATCH. При ручном запросе передайте его в `X-CSRF-Token` вместе с cookie того же клиента. После входа или выхода нужен новый токен.
@@ -21,6 +21,7 @@ Vue и Swagger сами получают токен для POST и PATCH. При
 |--------------|--------------|-------|------------------|
 | GET `/api/waste-requests` | нет тела | 200, массив заявок или `[]` | 401 без входа |
 | GET `/api/waste-requests/{id}` | нет тела | 200, объект заявки | 404, если такого ID нет |
+| GET `/api/waste-requests/assignees` | нет тела | 200, список инженеров с `id` и `fullName` | 403, если роль не позволяет назначать |
 | POST `/api/waste-requests` | `title`, `laboratoryId`, `wasteTypeId`, `description` | 201, объект с `id`, `number`, `status: "New"` | 400 при ошибке в полях |
 | PATCH `/api/waste-requests/{id}/assignee` | `assigneeUserId` | 200, обновлённая заявка | 400 при ошибке в теле, 404 без заявки, 409, если заявка уже вышла из `New` |
 | PATCH `/api/waste-requests/{id}/status` | `status` | 200, обновлённая заявка | 400 при неизвестном статусе, 404 без заявки, 409 при недопустимом переходе |
