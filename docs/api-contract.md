@@ -47,7 +47,7 @@ X-CSRF-Token: …
 {
   "title": "Вывоз отработанных кислот из лаборатории 214",
   "laboratoryId": 3,
-  "wasteTypeId": 7,
+  "wasteTypeId": 1,
   "description": "Накопилось 20 литров отработанной серной кислоты, требуется вывоз"
 }
 ```
@@ -61,8 +61,8 @@ X-CSRF-Token: …
   "description": "Накопилось 20 литров отработанной серной кислоты, требуется вывоз",
   "status": "New",
   "laboratoryId": 3,
-  "wasteTypeId": 7,
-  "createdByUserId": 5,
+  "wasteTypeId": 1,
+  "createdByUserId": 1,
   "assigneeUserId": null,
   "createdAt": "2026-09-19T10:15:00Z",
   "updatedAt": "2026-09-19T10:15:00Z"
@@ -99,7 +99,7 @@ Cookie: waste_session=…
     "number": "WR-2026-0042",
     "title": "Вывоз отработанных кислот из лаборатории 214",
     "laboratoryId": 3,
-    "wasteTypeId": 7,
+    "wasteTypeId": 1,
     "assigneeUserId": null,
     "status": "New"
   },
@@ -108,8 +108,8 @@ Cookie: waste_session=…
     "number": "WR-2026-0041",
     "title": "Вывоз люминесцентных ламп",
     "laboratoryId": 1,
-    "wasteTypeId": 4,
-    "assigneeUserId": 9,
+    "wasteTypeId": 3,
+    "assigneeUserId": 3,
     "status": "InProgress"
   }
 ]
@@ -119,6 +119,8 @@ Cookie: waste_session=…
 
 ## Пример: назначение исполнителя
 
+В обоих PATCH подставьте ID заявки из ответа на POST. Здесь для примера указан `42`.
+
 **Запрос:**
 ```http
 PATCH /api/waste-requests/42/assignee
@@ -127,7 +129,7 @@ Cookie: waste_session=…; .AspNetCore.Antiforgery.…=…
 X-CSRF-Token: …
 
 {
-  "assigneeUserId": 9
+  "assigneeUserId": 2
 }
 ```
 
@@ -137,7 +139,7 @@ X-CSRF-Token: …
   "id": 42,
   "number": "WR-2026-0042",
   "status": "New",
-  "assigneeUserId": 9,
+  "assigneeUserId": 2,
   "updatedAt": "2026-09-19T11:00:00Z"
 }
 ```
@@ -164,7 +166,7 @@ X-CSRF-Token: …
   "id": 42,
   "number": "WR-2026-0042",
   "status": "InProgress",
-  "assigneeUserId": 9,
+  "assigneeUserId": 2,
   "updatedAt": "2026-09-19T11:30:00Z"
 }
 ```
