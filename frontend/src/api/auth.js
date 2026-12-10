@@ -1,18 +1,28 @@
+import { shallowRef } from 'vue'
 import { getJson, postJson } from './http.js'
 
-export function login(credentials) {
-  return postJson('/api/auth/login', credentials)
+export const currentUser = shallowRef(null)
+
+export async function login(credentials) {
+  const user = await postJson('/api/auth/login', credentials)
+  currentUser.value = user
+  return user
 }
 
-export function logout() {
-  return postJson('/api/auth/logout')
+export async function logout() {
+  await postJson('/api/auth/logout')
+  currentUser.value = null
 }
 
 export async function getCurrentUser() {
+  const before = currentUser.value
+  let user
   try {
-    return await getJson('/api/auth/me')
+    user = await getJson('/api/auth/me')
   } catch (error) {
-    if (error.status === 401) return null
-    throw error
+    if (error.status !== 401) throw error
+    user = null
   }
+  if (currentUser.value === before) currentUser.value = user
+  return currentUser.value
 }
