@@ -54,7 +54,7 @@
 
 Открыть адрес Vite, обычно http://localhost:5173.
 
-Маршруты клиента: `/` — список, `/new` — создание, `/login` — вход и выход.
+Список заявок открыт на `/`, форма создания находится на `/new`. Войти и выйти можно на `/login`.
 Для ЛР11 в `.env` нужны `VITE_USE_MOCK=false` и пустой `VITE_API_BASE_URL`. Тогда Vite отправит запросы к API на порт 5000. После правки `.env` перезапустите Vite.
 
 Проверки клиента: `npm test` и `npm run build` из `frontend`.
@@ -69,7 +69,7 @@ dotnet restore --locked-mode
 dotnet run
 ```
 
-Перед первым запуском нужна база PostgreSQL и строка подключения — см. раздел «Сервер и PostgreSQL (ЛР10)» ниже.
+Перед первым запуском создайте базу PostgreSQL и задайте строку подключения по инструкции ниже. [Сервер и PostgreSQL](#сервер-и-postgresql-лр10)
 
 API: `http://localhost:5000`.
 Swagger в Development: `http://localhost:5000/swagger/index.html`.
@@ -81,23 +81,23 @@ curl http://localhost:5000/info
 ```
 
 `/health` возвращает `ok` и проверяет только живость процесса. `/info` возвращает название системы, среду и пометку ЛР11.
-Успешный `/health` не доказывает создание заявки — для этого есть адреса заявок ниже.
+Создание заявки проверяется через POST из таблицы ниже.
 
 ### Заявки
 
 | Метод и путь | Успех | Отказы |
 |---|---:|---|
-| `GET /api/waste-requests` | 200, массив или `[]` | — |
+| `GET /api/waste-requests` | 200, массив или `[]` | 401 |
 | `GET /api/waste-requests/{id}` | 200 | 404 |
 | `POST /api/waste-requests` | 201, `status: "New"` | 400 |
 | `PATCH /api/waste-requests/{id}/assignee` | 200 | 400, 404, 409 |
 | `PATCH /api/waste-requests/{id}/status` | 200 | 400, 404, 409 |
 
-Для запросов к заявкам сначала войдите. Без входа API вернёт `401`, если у роли нет нужного права — `403`. [Матрица ролей](docs/role-matrix.md)
+Для запросов к заявкам сначала войдите. Без входа API вернёт `401`. Если роль не даёт нужного права, API вернёт `403`. [Матрица ролей](docs/role-matrix.md)
 
 Запросы для ЛР11 есть в Swagger и `backend/backend.http`. Коллекция Postman относится к версии ЛР8.
 
-Учебный сбой для проверки лога (только Development): `FailureSimulation__CreateWasteRequest=true dotnet run` — тогда валидный POST вернёт 500, а в консоли появится одна строка `CreateWasteRequest failed; …`. По умолчанию флаг выключен.
+Чтобы проверить журнал в Development, запустите `FailureSimulation__CreateWasteRequest=true dotnet run`. Тогда валидный POST вернёт 500, а в консоли появится строка `CreateWasteRequest failed; …`. По умолчанию флаг выключен.
 
 Заявки сохраняются в PostgreSQL. Если указать несуществующую лабораторию, тип отходов или неверный ID инженера, API вернёт `400` с указанием поля.
 
@@ -110,7 +110,7 @@ export DOTNET_CLI_HOME=/workspace/.dotnet-home
 export NUGET_PACKAGES=/workspace/.nuget/packages
 ```
 
-Сборка сервера из `backend` — `dotnet build --no-restore`. Примеры проверки прав через Swagger есть в отчёте ЛР11.
+Сервер собирается командой `dotnet build --no-restore` из `backend`. Примеры проверки прав через Swagger есть в отчёте ЛР11.
 
 ## База данных (ЛР9)
 
@@ -127,11 +127,11 @@ psql -U postgres -d waste_removal_sql -f db/queries.sql
 
 `schema.sql` можно запускать повторно: он удаляет и создаёт заново только таблицы проекта. После него снова запустить `seed.sql`.
 
-Пароль — тот, что задан при установке PostgreSQL, в репозиторий его не кладём.
+При подключении используйте пароль, заданный при установке PostgreSQL.
 
 ## Сервер и PostgreSQL (ЛР10)
 
-Сервер работает с базой через EF Core (Npgsql). Схему создаёт миграция из `backend/Migrations`, она же добавляет справочники и учебных пользователей 1–4. Имена таблиц и столбцов те же, что в `db/schema.sql`.
+Сервер работает с базой через EF Core (Npgsql). Миграция из `backend/Migrations` создаёт схему, добавляет справочники и четырёх учебных пользователей. Имена таблиц и столбцов те же, что в `db/schema.sql`.
 
 `db/schema.sql` удаляет таблицы проекта, поэтому в базе API его не запускать. Для SQL-скриптов ЛР9 лучше создать отдельную базу, например `waste_removal_sql`.
 
@@ -154,9 +154,9 @@ $env:ASPNETCORE_ENVIRONMENT="Development"   # чтобы dotnet ef прочит�
 dotnet ef database update
 ```
 
-4. `dotnet run` — API на `http://localhost:5000`.
+4. Запустить `dotnet run`. API будет доступен на `http://localhost:5000`.
 
-Изменили модель — новая миграция: `dotnet ef migrations add ИмяИзменения`, затем `dotnet ef database update`.
+После изменения модели создайте миграцию через `dotnet ef migrations add ИмяИзменения`, затем выполните `dotnet ef database update`.
 
 ## Вход и права (ЛР11)
 
@@ -170,4 +170,4 @@ dotnet user-secrets remove "DemoAuth:Password"
 dotnet run
 ```
 
-Для входа используйте свой учебный пароль и один из логинов — `petrova` (заведующая), `ivanov` или `sabirov` (инженеры), `kuznetsova` (эколог). При повторном запуске заполненные хэши сохранятся.
+Для входа используйте свой учебный пароль и логин из матрицы. При повторном запуске заполненные хэши сохранятся. [Учётки для проверки](docs/role-matrix.md#учётки-для-проверки)
