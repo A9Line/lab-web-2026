@@ -13,5 +13,5 @@ public interface IWasteRequestService
 
     Task<WasteRequestOperationResult> AssignExecutorAsync(int id, int assigneeUserId);
 
-    Task<WasteRequestOperationResult> ChangeStatusAsync(int id, WasteRequestStatus newStatus, int callerUserId);
+    Task<WasteRequestOperationResult> ChangeStatusAsync(int id, WasteRequestStatus newStatus, int callerUserId, string? role);
 }

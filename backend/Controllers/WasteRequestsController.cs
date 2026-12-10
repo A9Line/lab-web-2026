@@ -1,17 +1,19 @@
-using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using backend.Auth;
 using backend.Dtos;
 using backend.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/waste-requests")]
 public class WasteRequestsController : ControllerBase
 {
-    private const string UserIdHeader = "X-User-Id";
-
     private readonly IWasteRequestService _service;
+    private int CurrentUserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public WasteRequestsController(IWasteRequestService service)
     {
@@ -38,14 +40,10 @@ public class WasteRequestsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<WasteRequestResponse>> CreateWasteRequest(
-        [FromHeader(Name = UserIdHeader)]
-        [Required(ErrorMessage = "Передайте заголовок X-User-Id")]
-        [Range(1, int.MaxValue, ErrorMessage = "X-User-Id должен быть целым числом больше 0")]
-        int? userId,
-        [FromBody] CreateWasteRequestRequest request)
+    [Authorize(Roles = UserRoles.LabHead)]
+    public async Task<ActionResult<WasteRequestResponse>> CreateWasteRequest(CreateWasteRequestRequest request)
     {
-        var result = await _service.CreateAsync(request, userId!.Value);
+        var result = await _service.CreateAsync(request, CurrentUserId);
         if (result.Outcome != WasteRequestOutcome.Success)
         {
             return ToActionResult(0, result);
@@ -56,28 +54,21 @@ public class WasteRequestsController : ControllerBase
     }
 
     [HttpPatch("{id:int}/assignee")]
+    [Authorize(Roles = UserRoles.LabHead + "," + UserRoles.EcoResponsible)]
     public async Task<ActionResult<WasteRequestResponse>> AssignWasteRequest(
         int id,
-        [FromHeader(Name = UserIdHeader)]
-        [Required(ErrorMessage = "Передайте заголовок X-User-Id")]
-        [Range(1, int.MaxValue, ErrorMessage = "X-User-Id должен быть целым числом больше 0")]
-        int? userId,
-        [FromBody] AssignWasteRequestRequest request)
+        AssignWasteRequestRequest request)
     {
-        // роль (назначает заведующий) будет проверяться в ЛР11
         return ToActionResult(id, await _service.AssignExecutorAsync(id, request.AssigneeUserId!.Value));
     }
 
     [HttpPatch("{id:int}/status")]
     public async Task<ActionResult<WasteRequestResponse>> ChangeWasteRequestStatus(
         int id,
-        [FromHeader(Name = UserIdHeader)]
-        [Required(ErrorMessage = "Передайте заголовок X-User-Id")]
-        [Range(1, int.MaxValue, ErrorMessage = "X-User-Id должен быть целым числом больше 0")]
-        int? userId,
-        [FromBody] ChangeWasteRequestStatusRequest request)
+        ChangeWasteRequestStatusRequest request)
     {
-        return ToActionResult(id, await _service.ChangeStatusAsync(id, request.Status!.Value, userId!.Value));
+        var role = User.FindFirstValue(ClaimTypes.Role);
+        return ToActionResult(id, await _service.ChangeStatusAsync(id, request.Status!.Value, CurrentUserId, role));
     }
 
     private ActionResult<WasteRequestResponse> ToActionResult(int id, WasteRequestOperationResult result)
@@ -88,6 +79,8 @@ public class WasteRequestsController : ControllerBase
                 return Ok(WasteRequestResponse.From(result.Item!));
             case WasteRequestOutcome.NotFound:
                 return NotFoundProblem(id);
+            case WasteRequestOutcome.Forbidden:
+                return Forbid();
             case WasteRequestOutcome.Invalid:
                 ModelState.AddModelError(result.Field!, result.Error!);
                 return ValidationProblem(ModelState);

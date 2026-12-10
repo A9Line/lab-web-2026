@@ -2,7 +2,18 @@
 
 Базовый адрес в разработке: `http://localhost:5000`
 
-Все тела запросов и ответов — в формате JSON.
+API использует JSON и определяет пользователя по cookie `waste_session`.
+
+## Сессия
+
+| Метод и путь | Успех |
+|---|---|
+| GET `/api/auth/csrf` | `200`, выдаёт `token` для запросов с изменениями |
+| POST `/api/auth/login` | `200` и cookie, если верны `login` и `password` |
+| GET `/api/auth/me` | `200`, логин и роль пользователя |
+| POST `/api/auth/logout` | `204`, завершает сессию в браузере |
+
+Vue и Swagger сами получают токен для POST и PATCH. При ручном запросе передайте его в `X-CSRF-Token` вместе с cookie того же клиента. После входа или выхода нужен новый токен.
 
 ## Таблица методов
 
@@ -16,11 +27,11 @@
 
 **Клиент не присылает** при создании: `id`, `number`, `status`, `createdByUserId`, `assigneeUserId`, `createdAt`, `updatedAt`. Всё это определяет сервер.
 
-**Текущий пользователь (с ЛР8 до ЛР11)** передаётся заголовком `X-User-Id: <id>` в POST и обоих PATCH. Без заголовка — 400. Из него сервер берёт `createdByUserId` и проверяет, что статус меняет назначенный исполнитель.
+Все маршруты заявок требуют входа. Без сессии сервер отвечает `401`, при недостатке прав — `403`. При создании `createdByUserId` берётся из сессии. Правила назначения, отмены и смены статуса приведены в матрице. [Матрица ролей](role-matrix.md)
 
-**Формат ошибок (с ЛР8).** Все отказы 400 / 404 / 409 / 500 возвращаются стандартным `ProblemDetails` ASP.NET Core (`application/problem+json`): поля `type`, `title`, `status`, `detail`, `traceId`. У 400 дополнительно словарь `errors` по полям. Примеры ниже приведены к этому виду.
+**Формат ошибок.** Валидация полей возвращает `400` со словарём `errors`. Для `404`, `409` и `500` используется `ProblemDetails`. Отказы `401` и `403` от cookie-схемы передаются без перенаправления на форму входа.
 
-**С ЛР10** ссылка на несуществующую лабораторию, тип отхода или пользователя (`laboratoryId`, `wasteTypeId`, `assigneeUserId`, `X-User-Id`) тоже даёт 400 с ошибкой по этому полю.
+Несуществующая лаборатория, тип отхода или неверный ID инженера при назначении дают `400` с ошибкой по соответствующему полю.
 
 **DELETE в API отсутствует.** Отмена — это `PATCH …/status` со значением `Cancelled`.
 
@@ -30,6 +41,8 @@
 ```http
 POST /api/waste-requests
 Content-Type: application/json
+Cookie: waste_session=…; .AspNetCore.Antiforgery.…=…
+X-CSRF-Token: …
 
 {
   "title": "Вывоз отработанных кислот из лаборатории 214",
@@ -75,6 +88,7 @@ Content-Type: application/json
 **Запрос:**
 ```http
 GET /api/waste-requests
+Cookie: waste_session=…
 ```
 
 **Успех (200 OK):**
@@ -109,6 +123,8 @@ GET /api/waste-requests
 ```http
 PATCH /api/waste-requests/42/assignee
 Content-Type: application/json
+Cookie: waste_session=…; .AspNetCore.Antiforgery.…=…
+X-CSRF-Token: …
 
 {
   "assigneeUserId": 9
@@ -134,6 +150,8 @@ Content-Type: application/json
 ```http
 PATCH /api/waste-requests/42/status
 Content-Type: application/json
+Cookie: waste_session=…; .AspNetCore.Antiforgery.…=…
+X-CSRF-Token: …
 
 {
   "status": "InProgress"
@@ -151,13 +169,13 @@ Content-Type: application/json
 }
 ```
 
-**Ошибка (409 Conflict)** — попытка сделать недопустимый переход, например `New → Closed` в один шаг или смена статуса чужой заявки:
+**Ошибка (409 Conflict)** — попытка назначенного инженера перейти из `New` в `Closed` в один шаг. Попытка изменить статус чужой заявки даёт `403`.
 ```json
 {
   "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
   "title": "Действие противоречит состоянию заявки",
   "status": 409,
-  "detail": "Нельзя взять заявку в работу: исполнитель не назначен",
+  "detail": "Недопустимый переход статуса: New → Closed",
   "traceId": "00-…"
 }
 ```

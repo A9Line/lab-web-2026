@@ -1,80 +1,68 @@
 @baseUrl = http://localhost:5000
+@demoPassword = <ваш учебный пароль>
+@csrfToken = <token из GET /api/auth/csrf>
+@requestId = <id из ответа POST заявки>
 
-### Проверка живости процесса
-GET {{baseUrl}}/health
+### Гость — 401. Выполнить до входа или после выхода
+POST {{baseUrl}}/api/waste-requests
+Content-Type: application/json
 
-### Информация о приложении
-GET {{baseUrl}}/info
-Accept: application/json
+{
+  "title": "Проверка прав ЛР11",
+  "laboratoryId": 1,
+  "wasteTypeId": 2,
+  "description": "Проверка создания заявки без входа"
+}
 
-### ЛР8. Список заявок — 200 (сразу после запуска: [])
+### Перед POST или PATCH. Клиент должен сохранять cookie ответов
+GET {{baseUrl}}/api/auth/csrf
+
+### Вход — 200. Для смены роли подставьте ivanov или sabirov, чтобы войти как инженер
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-CSRF-Token: {{csrfToken}}
+
+{
+  "login": "petrova",
+  "password": "{{demoPassword}}"
+}
+
+### Сессия — 200
+GET {{baseUrl}}/api/auth/me
+
+### Список — 200
 GET {{baseUrl}}/api/waste-requests
-Accept: application/json
 
-### ЛР8. Создать заявку — 201, status New
+### Создать заявку заведующим — 201. Сначала получите свежий токен для этой сессии
 POST {{baseUrl}}/api/waste-requests
 Content-Type: application/json
-X-User-Id: 1
+X-CSRF-Token: {{csrfToken}}
 
 {
-  "title": "Вывоз отработанных кислот из лаборатории 214",
-  "laboratoryId": 3,
-  "wasteTypeId": 1,
-  "description": "Накопилось 20 литров отработанной серной кислоты, требуется вывоз"
+  "title": "Проверка вывоза отходов",
+  "laboratoryId": 1,
+  "wasteTypeId": 2,
+  "description": "Тестовая заявка для проверки прав"
 }
 
-### ЛР8. Короткий заголовок — 400
-POST {{baseUrl}}/api/waste-requests
+### Назначить инженера ivanov заведующим — 200
+PATCH {{baseUrl}}/api/waste-requests/{{requestId}}/assignee
 Content-Type: application/json
-X-User-Id: 1
-
-{
-  "title": "Абв",
-  "laboratoryId": 3,
-  "wasteTypeId": 1,
-  "description": "Накопилось 20 литров отработанной серной кислоты, требуется вывоз"
-}
-
-### ЛР8. Одна заявка — 200
-GET {{baseUrl}}/api/waste-requests/1
-Accept: application/json
-
-### ЛР8. Нет такого id — 404
-GET {{baseUrl}}/api/waste-requests/999999
-Accept: application/json
-
-### ЛР8. В работу без исполнителя — 409
-PATCH {{baseUrl}}/api/waste-requests/1/status
-Content-Type: application/json
-X-User-Id: 2
-
-{
-  "status": "InProgress"
-}
-
-### ЛР8. Назначить исполнителя 2 — 200, статус остаётся New
-PATCH {{baseUrl}}/api/waste-requests/1/assignee
-Content-Type: application/json
-X-User-Id: 1
+X-CSRF-Token: {{csrfToken}}
 
 {
   "assigneeUserId": 2
 }
 
-### ЛР8. Другой инженер берёт в работу — 409
-PATCH {{baseUrl}}/api/waste-requests/1/status
+### Войти как sabirov, получить токен и проверить 403. Как ivanov тот же запрос даёт 200
+PATCH {{baseUrl}}/api/waste-requests/{{requestId}}/status
 Content-Type: application/json
-X-User-Id: 3
+X-CSRF-Token: {{csrfToken}}
 
 {
   "status": "InProgress"
 }
 
-### ЛР8. Назначенный исполнитель берёт в работу — 200, InProgress
-PATCH {{baseUrl}}/api/waste-requests/1/status
-Content-Type: application/json
-X-User-Id: 2
-
-{
-  "status": "InProgress"
-}
+### Выход — 204
+POST {{baseUrl}}/api/auth/logout
+X-CSRF-Token: {{csrfToken}}

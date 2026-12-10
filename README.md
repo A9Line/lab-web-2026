@@ -41,21 +41,21 @@
 - [PostgreSQL и SQL (ЛР9)](docs/reports/lab-09.md)
 - [EF Core: сервер пишет в базу (ЛР10)](docs/reports/lab-10.md)
 - [Матрица ролей к ЛР11](docs/role-matrix.md)
+- [Вход и доступ (ЛР11)](docs/reports/lab-11.md)
 
 ## Запуск клиента
 
-Нужен Node.js LTS.
+Нужен Node.js 22.18+ в ветке 22 или 24.12+.
 
     cd frontend
     npm ci
-    cp .env.example .env
+    Copy-Item .env.example .env
     npm run dev
 
 Открыть адрес Vite, обычно http://localhost:5173.
 
-Маршруты клиента: `/` — список, `/new` — создание, `/login` — учебный экран входа.
-По умолчанию клиент работает с mock API: задержка 500 мс, данные живут в памяти вкладки и сбрасываются после F5.
-Для проверки списка с PostgreSQL задайте `VITE_USE_MOCK=false` и оставьте `VITE_API_BASE_URL` пустым. Vite направит запросы `/api` на сервер на порту 5000.
+Маршруты клиента: `/` — список, `/new` — создание, `/login` — вход и выход.
+Для ЛР11 в `.env` нужны `VITE_USE_MOCK=false` и пустой `VITE_API_BASE_URL`. Тогда Vite отправит запросы к API на порт 5000. После правки `.env` перезапустите Vite.
 
 Проверки клиента: `npm test` и `npm run build` из `frontend`.
 
@@ -80,10 +80,10 @@ curl http://localhost:5000/health
 curl http://localhost:5000/info
 ```
 
-`/health` возвращает `ok` и проверяет только живость процесса. `/info` возвращает название системы, среду и пометку ЛР10.
+`/health` возвращает `ok` и проверяет только живость процесса. `/info` возвращает название системы, среду и пометку ЛР11.
 Успешный `/health` не доказывает создание заявки — для этого есть адреса заявок ниже.
 
-### Заявки (ЛР8)
+### Заявки
 
 | Метод и путь | Успех | Отказы |
 |---|---:|---|
@@ -93,13 +93,13 @@ curl http://localhost:5000/info
 | `PATCH /api/waste-requests/{id}/assignee` | 200 | 400, 404, 409 |
 | `PATCH /api/waste-requests/{id}/status` | 200 | 400, 404, 409 |
 
-Текущий пользователь до ЛР11 передаётся заголовком `X-User-Id` в POST и обоих PATCH. Ошибки — стандартный `ProblemDetails`.
+Для запросов к заявкам сначала войдите. Без входа API вернёт `401`, если у роли нет нужного права — `403`. [Матрица ролей](docs/role-matrix.md)
 
-Коллекция запросов: Postman → Import → `docs/api-collection/waste-requests.postman_collection.json`, базовый URL `http://localhost:5000` (переменная `baseUrl`). Запускать по порядку: запрос 02 создаёт новую заявку и дальше работает с её id. Пользователи в коллекции: 1 — заведующий, 2 и 3 — инженеры. Те же запросы — в `backend/backend.http`.
+Запросы для ЛР11 есть в Swagger и `backend/backend.http`. Коллекция Postman относится к версии ЛР8.
 
 Учебный сбой для проверки лога (только Development): `FailureSimulation__CreateWasteRequest=true dotnet run` — тогда валидный POST вернёт 500, а в консоли появится одна строка `CreateWasteRequest failed; …`. По умолчанию флаг выключен.
 
-С ЛР10 заявки хранятся в PostgreSQL и не пропадают после перезапуска сервера. Если `laboratoryId`, `wasteTypeId`, `assigneeUserId` или `X-User-Id` ссылаются на несуществующую запись — 400. Форму Vue подключим к серверу в ЛР12.
+Заявки сохраняются в PostgreSQL. Если указать несуществующую лабораторию, тип отходов или неверный ID инженера, API вернёт `400` с указанием поля.
 
 Если в облачной среде команда `dotnet` не найдена, перед запуском выполните:
 
@@ -110,7 +110,7 @@ export DOTNET_CLI_HOME=/workspace/.dotnet-home
 export NUGET_PACKAGES=/workspace/.nuget/packages
 ```
 
-Проверка сервера: `dotnet build --no-restore` из `backend`, затем `/health`, `/info`, Swagger и прогон коллекции запросов ЛР8.
+Сборка сервера из `backend` — `dotnet build --no-restore`. Примеры проверки прав через Swagger есть в отчёте ЛР11.
 
 ## База данных (ЛР9)
 
@@ -157,3 +157,17 @@ dotnet ef database update
 4. `dotnet run` — API на `http://localhost:5000`.
 
 Изменили модель — новая миграция: `dotnet ef migrations add ИмяИзменения`, затем `dotnet ef database update`.
+
+## Вход и права (ЛР11)
+
+Вход работает по cookie. Хэши паролей делает `PasswordHasher<User>` из ASP.NET Core Identity. После миграций задайте учебный пароль длиной от 12 символов и один раз запустите заполнение хэшей в Development.
+
+```powershell
+cd backend
+dotnet user-secrets set "DemoAuth:Password" "<ваш учебный пароль>"
+dotnet run -- seed-demo-passwords
+dotnet user-secrets remove "DemoAuth:Password"
+dotnet run
+```
+
+Для входа используйте свой учебный пароль и один из логинов — `petrova` (заведующая), `ivanov` или `sabirov` (инженеры), `kuznetsova` (эколог). При повторном запуске заполненные хэши сохранятся.

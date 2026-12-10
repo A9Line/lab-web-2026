@@ -1,3 +1,4 @@
+using backend.Auth;
 using backend.Data;
 using backend.Dtos;
 using backend.Models;
@@ -84,7 +85,7 @@ public sealed class WasteRequestService : IWasteRequestService
                 case "waste_requests_waste_type_id_fkey":
                     return WasteRequestOperationResult.Invalid("wasteTypeId", $"Типа отхода с id={request.WasteTypeId} нет");
                 case "waste_requests_created_by_user_id_fkey":
-                    return WasteRequestOperationResult.Invalid("X-User-Id", $"Пользователя с id={createdByUserId} нет");
+                    return WasteRequestOperationResult.Forbidden();
                 default:
                     throw;
             }
@@ -100,15 +101,15 @@ public sealed class WasteRequestService : IWasteRequestService
 
     public async Task<WasteRequestOperationResult> AssignExecutorAsync(int id, int assigneeUserId)
     {
-        var item = await _db.WasteRequests.FirstOrDefaultAsync(r => r.Id == id);
+        var item = await _db.WasteRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
         if (item is null)
         {
             return WasteRequestOperationResult.NotFound();
         }
 
-        if (!await _db.Users.AnyAsync(u => u.Id == assigneeUserId))
+        if (!await _db.Users.AnyAsync(u => u.Id == assigneeUserId && u.Role == UserRoles.Engineer))
         {
-            return WasteRequestOperationResult.Invalid("assigneeUserId", $"Пользователя с id={assigneeUserId} нет");
+            return WasteRequestOperationResult.Invalid("assigneeUserId", $"Инженер с id={assigneeUserId} не найден");
         }
 
         if (item.Status != WasteRequestStatus.New)
@@ -117,58 +118,63 @@ public sealed class WasteRequestService : IWasteRequestService
                 $"Назначить исполнителя можно только новой заявке. Текущий статус: {item.Status}");
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var changed = await UnchangedRequest(item).ExecuteUpdateAsync(setters => setters
+            .SetProperty(r => r.AssigneeUserId, (int?)assigneeUserId)
+            .SetProperty(r => r.UpdatedAt, now));
+        if (changed == 0)
+        {
+            return WasteRequestOperationResult.Conflict("Заявка уже изменилась, обновите список.");
+        }
+
         item.AssigneeUserId = assigneeUserId;
-        item.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync();
+        item.UpdatedAt = now;
         return WasteRequestOperationResult.Success(item);
     }
 
-    public async Task<WasteRequestOperationResult> ChangeStatusAsync(int id, WasteRequestStatus newStatus, int callerUserId)
+    public async Task<WasteRequestOperationResult> ChangeStatusAsync(
+        int id, WasteRequestStatus newStatus, int callerUserId, string? role)
     {
-        var item = await _db.WasteRequests.FirstOrDefaultAsync(r => r.Id == id);
+        var requiredRole = newStatus == WasteRequestStatus.Cancelled ? UserRoles.LabHead : UserRoles.Engineer;
+        if (role != requiredRole)
+        {
+            return WasteRequestOperationResult.Forbidden();
+        }
+
+        var item = await _db.WasteRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
         if (item is null)
         {
             return WasteRequestOperationResult.NotFound();
         }
 
-        var error = CheckTransition(item, newStatus, callerUserId);
-        if (error is not null)
+        if (requiredRole == UserRoles.Engineer && item.AssigneeUserId != callerUserId)
         {
-            return WasteRequestOperationResult.Conflict(error);
+            return WasteRequestOperationResult.Forbidden();
+        }
+
+        var allowed = (item.Status, newStatus) is
+            (WasteRequestStatus.New, WasteRequestStatus.InProgress or WasteRequestStatus.Cancelled) or
+            (WasteRequestStatus.InProgress, WasteRequestStatus.Closed);
+        if (!allowed)
+        {
+            return WasteRequestOperationResult.Conflict($"Недопустимый переход статуса: {item.Status} → {newStatus}");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var changed = await UnchangedRequest(item).ExecuteUpdateAsync(setters => setters
+            .SetProperty(r => r.Status, newStatus)
+            .SetProperty(r => r.UpdatedAt, now));
+        if (changed == 0)
+        {
+            return WasteRequestOperationResult.Conflict("Заявка уже изменилась, обновите список.");
         }
 
         item.Status = newStatus;
-        item.UpdatedAt = DateTimeOffset.UtcNow;
-        await _db.SaveChangesAsync();
+        item.UpdatedAt = now;
         return WasteRequestOperationResult.Success(item);
     }
 
-    // переходы как в docs/data-model.md; роль заведующего для отмены проверим в ЛР11
-    private static string? CheckTransition(WasteRequest current, WasteRequestStatus newStatus, int callerUserId)
-    {
-        var from = current.Status;
-
-        if (from == WasteRequestStatus.New && newStatus == WasteRequestStatus.InProgress
-            || from == WasteRequestStatus.InProgress && newStatus == WasteRequestStatus.Closed)
-        {
-            if (current.AssigneeUserId is null)
-            {
-                return "Нельзя взять заявку в работу: исполнитель не назначен";
-            }
-
-            if (current.AssigneeUserId != callerUserId)
-            {
-                return "Менять статус может только назначенный исполнитель заявки";
-            }
-
-            return null;
-        }
-
-        if (from == WasteRequestStatus.New && newStatus == WasteRequestStatus.Cancelled)
-        {
-            return null;
-        }
-
-        return $"Недопустимый переход статуса: {from} → {newStatus}";
-    }
+    // Условие сохраняет проверку статуса и исполнителя при параллельном PATCH.
+    private IQueryable<WasteRequest> UnchangedRequest(WasteRequest item) => _db.WasteRequests.Where(r =>
+        r.Id == item.Id && r.Status == item.Status && r.AssigneeUserId == item.AssigneeUserId);
 }
