@@ -1,3 +1,4 @@
+using backend.Auth;
 using backend.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,7 +23,7 @@ public class AppDbContext : DbContext
             e.ToTable("laboratories");
             e.HasKey(x => x.Id).HasName("laboratories_pkey");
             e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
             e.HasIndex(x => x.Name).IsUnique().HasDatabaseName("laboratories_name_key");
 
             e.HasData(
@@ -37,7 +38,7 @@ public class AppDbContext : DbContext
                 t.HasCheckConstraint("waste_types_hazard_class_check", "hazard_class BETWEEN 1 AND 5"));
             e.HasKey(x => x.Id).HasName("waste_types_pkey");
             e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(200).IsRequired();
             e.Property(x => x.HazardClass).HasColumnName("hazard_class");
             e.HasIndex(x => x.Name).IsUnique().HasDatabaseName("waste_types_name_key");
 
@@ -48,17 +49,45 @@ public class AppDbContext : DbContext
                 new WasteType { Id = 4, Name = "Битая лабораторная посуда", HazardClass = 5 });
         });
 
+        modelBuilder.Entity<Role>(e =>
+        {
+            e.ToTable("roles");
+            e.HasKey(x => x.Code).HasName("roles_pkey");
+            e.Property(x => x.Code).HasColumnName("code").HasMaxLength(32);
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
+            e.HasData(
+                new Role { Code = UserRoles.LabHead, Name = "Заведующий лабораторией" },
+                new Role { Code = UserRoles.Engineer, Name = "Инженер" },
+                new Role { Code = UserRoles.EcoResponsible, Name = "Ответственный за экологию" });
+        });
+
+        modelBuilder.Entity<RequestStatus>(e =>
+        {
+            e.ToTable("statuses");
+            e.HasKey(x => x.Code).HasName("statuses_pkey");
+            e.Property(x => x.Code).HasColumnName("code").HasConversion<string>()
+                .HasMaxLength(16).ValueGeneratedNever();
+            e.Property(x => x.Name).HasColumnName("name").HasMaxLength(80).IsRequired();
+            e.HasData(
+                new RequestStatus { Code = WasteRequestStatus.New, Name = "Новая" },
+                new RequestStatus { Code = WasteRequestStatus.InProgress, Name = "В работе" },
+                new RequestStatus { Code = WasteRequestStatus.Closed, Name = "Закрыта" },
+                new RequestStatus { Code = WasteRequestStatus.Cancelled, Name = "Отменена" });
+        });
+
         modelBuilder.Entity<User>(e =>
         {
-            e.ToTable("users", t =>
-                t.HasCheckConstraint("users_role_check", "role IN ('LabHead', 'Engineer', 'EcoResponsible')"));
+            e.ToTable("users");
             e.HasKey(x => x.Id).HasName("users_pkey");
             e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Login).HasColumnName("login").IsRequired();
-            e.Property(x => x.FullName).HasColumnName("full_name").IsRequired();
-            e.Property(x => x.Role).HasColumnName("role").IsRequired();
-            e.Property(x => x.PasswordHash).HasColumnName("password_hash");
+            e.Property(x => x.Login).HasColumnName("login").HasMaxLength(100).IsRequired();
+            e.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
+            e.Property(x => x.Role).HasColumnName("role").HasMaxLength(32).IsRequired();
+            e.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(512);
             e.HasIndex(x => x.Login).IsUnique().HasDatabaseName("users_login_key");
+            e.HasIndex(x => x.Role).HasDatabaseName("users_role_idx");
+            e.HasOne<Role>().WithMany().HasForeignKey(x => x.Role)
+                .HasConstraintName("users_role_fkey").OnDelete(DeleteBehavior.NoAction);
 
             // учебные пользователи до ЛР11, без паролей
             e.HasData(
@@ -72,8 +101,6 @@ public class AppDbContext : DbContext
         {
             e.ToTable("waste_requests", t =>
             {
-                t.HasCheckConstraint("waste_requests_status_check",
-                    "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
                 t.HasCheckConstraint("waste_requests_title_check", "char_length(title) BETWEEN 5 AND 80");
                 t.HasCheckConstraint("waste_requests_description_check",
                     "char_length(description) BETWEEN 10 AND 500");
@@ -101,6 +128,8 @@ public class AppDbContext : DbContext
             e.HasIndex(x => x.CreatedByUserId).HasDatabaseName("waste_requests_created_by_user_id_idx");
             e.HasIndex(x => x.AssigneeUserId).HasDatabaseName("waste_requests_assignee_user_id_idx");
 
+            e.HasOne<RequestStatus>().WithMany().HasForeignKey(x => x.Status)
+                .HasConstraintName("waste_requests_status_fkey").OnDelete(DeleteBehavior.NoAction);
             e.HasOne<Laboratory>().WithMany().HasForeignKey(x => x.LaboratoryId)
                 .HasConstraintName("waste_requests_laboratory_id_fkey").OnDelete(DeleteBehavior.NoAction);
             e.HasOne<WasteType>().WithMany().HasForeignKey(x => x.WasteTypeId)

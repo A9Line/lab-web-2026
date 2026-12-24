@@ -36,7 +36,7 @@ GROUP BY l.name
 ORDER BY open_count DESC, l.name;
 
 -- 5. Проверка ограничений. Обе вставки должны упасть, данные не меняются.
--- CHECK: статуса Done нет среди четырёх допустимых
+-- FK: кода Done нет в справочнике statuses
 INSERT INTO waste_requests (number, title, description, status, laboratory_id, waste_type_id, created_by_user_id)
 VALUES ('WR-2026-0099', 'Проверка статуса', 'Статус Done должен быть отклонён', 'Done', 1, 1, 1);
 

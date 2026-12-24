@@ -12,6 +12,17 @@ INSERT INTO waste_types (id, name, hazard_class) VALUES
     (3, 'Ртутные лампы', 1),
     (4, 'Битая лабораторная посуда', 5);
 
+INSERT INTO roles (code, name) VALUES
+    ('LabHead', 'Заведующий лабораторией'),
+    ('Engineer', 'Инженер'),
+    ('EcoResponsible', 'Ответственный за экологию');
+
+INSERT INTO statuses (code, name) VALUES
+    ('New', 'Новая'),
+    ('InProgress', 'В работе'),
+    ('Closed', 'Закрыта'),
+    ('Cancelled', 'Отменена');
+
 INSERT INTO users (id, login, full_name, role) VALUES
     (1, 'petrova',  'Петрова Анна Сергеевна',     'LabHead'),
     (2, 'ivanov',   'Иванов Дмитрий Олегович',    'Engineer'),

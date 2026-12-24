@@ -33,7 +33,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
                     b.HasKey("Id")
@@ -63,6 +64,83 @@ namespace backend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("backend.Models.RequestStatus", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("statuses_pkey");
+
+                    b.ToTable("statuses", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "New",
+                            Name = "Новая"
+                        },
+                        new
+                        {
+                            Code = "InProgress",
+                            Name = "В работе"
+                        },
+                        new
+                        {
+                            Code = "Closed",
+                            Name = "Закрыта"
+                        },
+                        new
+                        {
+                            Code = "Cancelled",
+                            Name = "Отменена"
+                        });
+                });
+
+            modelBuilder.Entity("backend.Models.Role", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Code")
+                        .HasName("roles_pkey");
+
+                    b.ToTable("roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Code = "LabHead",
+                            Name = "Заведующий лабораторией"
+                        },
+                        new
+                        {
+                            Code = "Engineer",
+                            Name = "Инженер"
+                        },
+                        new
+                        {
+                            Code = "EcoResponsible",
+                            Name = "Ответственный за экологию"
+                        });
+                });
+
             modelBuilder.Entity("backend.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -74,21 +152,25 @@ namespace backend.Migrations
 
                     b.Property<string>("FullName")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("full_name");
 
                     b.Property<string>("Login")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("login");
 
                     b.Property<string>("PasswordHash")
-                        .HasColumnType("text")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
                         .HasColumnName("password_hash");
 
                     b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
                         .HasColumnName("role");
 
                     b.HasKey("Id")
@@ -98,10 +180,10 @@ namespace backend.Migrations
                         .IsUnique()
                         .HasDatabaseName("users_login_key");
 
-                    b.ToTable("users", null, t =>
-                        {
-                            t.HasCheckConstraint("users_role_check", "role IN ('LabHead', 'Engineer', 'EcoResponsible')");
-                        });
+                    b.HasIndex("Role")
+                        .HasDatabaseName("users_role_idx");
+
+                    b.ToTable("users", (string)null);
 
                     b.HasData(
                         new
@@ -227,8 +309,6 @@ namespace backend.Migrations
                         {
                             t.HasCheckConstraint("waste_requests_description_check", "char_length(description) BETWEEN 10 AND 500");
 
-                            t.HasCheckConstraint("waste_requests_status_check", "status IN ('New', 'InProgress', 'Closed', 'Cancelled')");
-
                             t.HasCheckConstraint("waste_requests_title_check", "char_length(title) BETWEEN 5 AND 80");
                         });
                 });
@@ -248,7 +328,8 @@ namespace backend.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
                         .HasColumnName("name");
 
                     b.HasKey("Id")
@@ -290,6 +371,16 @@ namespace backend.Migrations
                         });
                 });
 
+            modelBuilder.Entity("backend.Models.User", b =>
+                {
+                    b.HasOne("backend.Models.Role", null)
+                        .WithMany()
+                        .HasForeignKey("Role")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("users_role_fkey");
+                });
+
             modelBuilder.Entity("backend.Models.WasteRequest", b =>
                 {
                     b.HasOne("backend.Models.User", null)
@@ -311,6 +402,13 @@ namespace backend.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("waste_requests_laboratory_id_fkey");
+
+                    b.HasOne("backend.Models.RequestStatus", null)
+                        .WithMany()
+                        .HasForeignKey("Status")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("waste_requests_status_fkey");
 
                     b.HasOne("backend.Models.WasteType", null)
                         .WithMany()

@@ -21,7 +21,7 @@
 | number | string |  | человеческий номер, например WR-2026-0001 |
 | title | string |  | заголовок, 5–80 символов |
 | description | string |  | описание, 10–500 символов |
-| status | enum |  | `New`, `InProgress`, `Closed`, `Cancelled` |
+| status | varchar(16) | FK → statuses.code | `New`, `InProgress`, `Closed`, `Cancelled` |
 | laboratoryId | int | FK → Laboratory.id | лаборатория |
 | wasteTypeId | int | FK → WasteType.id | тип отхода |
 | createdByUserId | int | FK → User.id | кто создал (заведующий) |
@@ -34,14 +34,14 @@
 | Поле | Тип | Ключ | Описание |
 |------|-----|------|----------|
 | id | int | PK | машинный идентификатор |
-| name | string |  | название лаборатории |
+| name | varchar(200) |  | название лаборатории |
 
 ### 3. WasteType — тип отхода (справочник)
 
 | Поле | Тип | Ключ | Описание |
 |------|-----|------|----------|
 | id | int | PK | машинный идентификатор |
-| name | string |  | название типа отхода |
+| name | varchar(200) |  | название типа отхода |
 | hazardClass | int |  | класс опасности (1–5) |
 
 ### 4. User — пользователь
@@ -49,10 +49,14 @@
 | Поле | Тип | Ключ | Описание |
 |------|-----|------|----------|
 | id | int | PK | машинный идентификатор |
-| login | string |  | логин для входа |
-| fullName | string |  | ФИО |
-| role | enum |  | `LabHead`, `Engineer`, `EcoResponsible` |
-| passwordHash | string |  | хэш пароля, не открытый пароль |
+| login | varchar(100) |  | логин для входа |
+| fullName | varchar(200) |  | ФИО |
+| role | varchar(32) | FK → roles.code | `LabHead`, `Engineer`, `EcoResponsible` |
+| passwordHash | varchar(512), NULL |  | хэш пароля после настройки входа |
+
+### Справочники ролей и статусов
+
+В `roles` первичный ключ `code` имеет тип `varchar(32)`, в `statuses` поле `code` имеет тип `varchar(16)`. В обоих справочниках `name varchar(80)` хранит русское название. Например, код `Engineer` обозначает инженера, а `InProgress` означает «В работе».
 
 ## ER-диаграмма
 
@@ -74,7 +78,7 @@
                    │ number                    │
                    │ title                     │
                    │ description               │
-                   │ status                    │
+                   │ status (FK)               │──► statuses.code
                    │ laboratoryId (FK)         │
                    │ wasteTypeId (FK)          │
                    │ createdByUserId (FK)      │
@@ -92,7 +96,7 @@
               │ id (PK)         │
               │ login           │
               │ fullName        │
-              │ role            │
+              │ role (FK)       │──► roles.code
               │ passwordHash    │
               └─────────────────┘
 ```

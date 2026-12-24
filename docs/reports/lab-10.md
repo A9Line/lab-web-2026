@@ -16,11 +16,15 @@ backend/
 │   ├── 20261123165212_InitialCreate.Designer.cs
 │   ├── 20261210031109_AlignWasteRequestSchema.cs
 │   ├── 20261210031109_AlignWasteRequestSchema.Designer.cs
+│   ├── 20261224104720_AddRoleAndStatusLookups.cs
+│   ├── 20261224104720_AddRoleAndStatusLookups.Designer.cs
 │   └── AppDbContextModelSnapshot.cs
 ├── Models/
 │   ├── WasteRequest.cs
 │   ├── Laboratory.cs
 │   ├── WasteType.cs
+│   ├── Role.cs
+│   ├── RequestStatus.cs
 │   └── User.cs
 └── Services/WasteRequestService.cs
 ```
@@ -57,19 +61,20 @@ dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Da
 | `CreatedByUserId` | `created_by_user_id` |
 | `AssigneeUserId` | `assignee_user_id` (NULL) |
 | `CreatedAt` / `UpdatedAt` | `created_at` / `updated_at` |
-| `Status` (enum) | `status varchar(16)`, хранится строкой `New` / `InProgress` / ... |
+| `WasteRequest.Status` (enum) | `status varchar(16)`, внешний ключ на `statuses.code` |
+| `User.Role` | `role varchar(32)`, внешний ключ на `roles.code` |
 
-Ограничения и индексы перенесены с теми же именами: CHECK на статус, длину `title` и `description`, класс опасности и роль; UNIQUE на `number`; FK `waste_requests_laboratory_id_fkey` и другие; индексы по `status`, `laboratory_id`, `assignee_user_id`.
+Для названий лабораторий и типов отходов, ФИО, логина и хэша пароля в `AppDbContext` указаны ограничения длины. В PostgreSQL им соответствует `varchar(n)`. База проверяет длину темы и описания через CHECK, а коды ролей и статусов через внешние ключи. [Типы полей](https://github.com/A9Line/lab-web-2026/issues/9) и [справочники](https://github.com/A9Line/lab-web-2026/issues/10)
 
 После доработки типы, ограничения и индексы совпадают с `db/schema.sql`. У статуса есть `DEFAULT 'New'`. Запросы с фильтром по статусу и сортировкой по дате поддерживает индекс `waste_requests_status_created_at_idx` на `(status, created_at DESC)`. [Замечание о типах](https://github.com/A9Line/lab-web-2026/issues/1) · [Замечание об индексах](https://github.com/A9Line/lab-web-2026/issues/4)
 
-Справочники (3 лаборатории, 4 типа отходов) и 4 учебных пользователя добавляются миграцией через `HasData`, данные те же, что в `seed.sql`. Без них POST некуда было бы привязать.
+Через `HasData` загружаются 3 лаборатории, 4 типа отходов, 3 роли, 4 статуса и 4 пользователя. Восемь заявок из `seed.sql` относятся только к отдельной базе ЛР9.
 
 ## Миграция
 
-В базе API миграции применяются командой `dotnet ef database update` из папки `backend`. `InitialCreate` создаёт таблицы и справочники. Новая миграция `AlignWasteRequestSchema` меняет типы и индексы в существующих таблицах. В `__EFMigrationsHistory` записаны обе миграции.
+В базе API миграции применяются командой `dotnet ef database update` из папки `backend`. `InitialCreate` создаёт исходные таблицы, `AlignWasteRequestSchema` меняет типы и индексы заявок. Третья миграция `AddRoleAndStatusLookups` проверяет длину старых значений, меняет типы полей и заполняет справочники до добавления внешних ключей. Существующие коды ролей и статусов подходят для связи напрямую.
 
-На PostgreSQL 17 проверили развёртывание с нуля, обновление базы с уже созданной заявкой, откат и повторное применение. Заявка сохранилась во всех проверках. Номер длиннее 32 символов останавливает обновление до изменения таблицы.
+На PostgreSQL 17 проверил новую базу и обновление с предыдущей миграции. Сравнил четыре заявки в разных статусах и четыре учётные записи вместе с хэшами паролей до обновления, после него, после отката и повторного применения. Все значения совпали. Отдельно проверил логин из 100 букв и пробела в конце. Миграция остановилась, все 101 символ сохранились.
 
 ### Первая сдача
 
